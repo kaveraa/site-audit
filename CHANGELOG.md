@@ -24,6 +24,8 @@
   **EN** A URL with a user name or password is refused, so they are not copied into the report.
 - **FR** Un seul résultat par nom de cookie, `meta googlebot noindex` est détecté.
   **EN** One finding per cookie name, `meta googlebot noindex` is detected.
+- **FR** Un dossier du site nommé comme une bibliothèque (`/vue/1.0.0/app.js`) n'est plus pris pour cette bibliothèque.
+  **EN** A site folder named like a library (`/vue/1.0.0/app.js`) is no longer taken for that library.
 - **FR** Node.js 22.18 minimum, nécessaire pour lancer les tests TypeScript.
   **EN** Node.js 22.18 minimum, needed to run the TypeScript tests.
 

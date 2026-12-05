@@ -97,6 +97,7 @@ test('library version extraction from script URLs', () => {
     'https://code.jquery.com/ui/1.12.1/jquery-ui.min.js',
     'https://example.test/js/jquery-ui-1.13.2.custom.min.js',
     'https://example.test/js/app-2.1.0.js',
+    'https://example.test/vue/1.0.0/app.js',
     'https://example.test/assets/jquery.min.js',
     'https://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/3.3.7/js/bootstrap.min.js',
   ]);

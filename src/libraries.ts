@@ -16,7 +16,7 @@ const KNOWN: Record<string, string> = {
 
 const PATTERNS = [
   /\/((?:@[\w.-]+\/)?[\w.-]+?)@v?(\d+\.\d+\.\d+)/g, // /npm/jquery@3.4.1/, unpkg.com/react@16.0.0
-  /\/([\w.-]+)\/v?(\d+\.\d+\.\d+)\//g, // /ajax/libs/jquery/3.4.1/, /bootstrap/4.3.1/
+  /\/([\w.-]+)\/v?(\d+\.\d+\.\d+)\/([^?#]*)/g, // /ajax/libs/jquery/3.4.1/jquery.min.js, /bootstrap/4.3.1/js/bootstrap.min.js
   /\/([\w.-]+?)[.-]v?(\d+\.\d+\.\d+)(?:[.-][a-z]+)*\.js\b/g, // jquery-3.4.1.min.js
   /\/([\w.-]+?)(?:\.min)?\.js\?(?:[^#]*&)?ver=(\d+\.\d+\.\d+)/g, // jquery.min.js?ver=3.7.1
 ];
@@ -30,8 +30,11 @@ export function extractLibraries(urls: string[]): Library[] {
       url = decodeURIComponent(url);
     } catch {}
     for (const pattern of PATTERNS) {
-      for (const [, rawName, version] of url.matchAll(pattern)) {
-        const name = KNOWN[rawName!.replace(/(\.(min|slim|bundle|js))+$/, '')];
+      for (const [, rawName, version, file] of url.matchAll(pattern)) {
+        const key = rawName!.replace(/(\.(min|slim|bundle|js))+$/, '');
+        const name = KNOWN[key];
+        // A bare name/version folder is often the site's own path (/vue/1.0.0/app.js): the file must name the library.
+        if (name && file !== undefined && !file.includes(key) && !file.includes(name.replace(/\.js$/, ''))) continue;
         if (name) found.set(`${name}@${version}`, { name, version: version! });
       }
     }
