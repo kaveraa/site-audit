@@ -13,7 +13,7 @@ Outil en ligne de commande qui audite un site web dont vous êtes propriétaire 
 
 ```
 $ site-audit example.com
-site-audit 0.1.0 - https://example.com/
+site-audit 0.2.0 - https://example.com/
 Page analysée : https://example.com/ (HTTP 200, 0 redirection(s))
 
 == SEO ==
