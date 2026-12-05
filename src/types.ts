@@ -36,6 +36,7 @@ export interface OsvVuln {
   id: string;
   summary?: string;
   details?: string;
+  withdrawn?: string;
   database_specific?: { severity?: string };
   affected?: {
     package?: { name?: string; ecosystem?: string };
@@ -54,6 +55,8 @@ export interface Context {
   doc: HTMLElement;
   timings: { ttfb: number; total: number };
   bytes: number;
+  /** The body stopped at the size limit: HTML checks saw only its start. */
+  truncated: boolean;
   /** GET a path or URL relative to the final page. Memoized. Redirects are not followed unless asked. */
   get(target: string, options?: { follow?: boolean }): Promise<FetchResult>;
   tls(): Promise<TlsInfo>;

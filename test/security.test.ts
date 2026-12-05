@@ -49,6 +49,12 @@ test('CSP parsing and unsafe directives', async () => {
   assert.equal((await run('security.csp', makeContext({ headers: { 'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'" } })))[0]!.level, 'warn');
   assert.equal((await run('security.csp', makeContext({ headers: { 'content-security-policy': "default-src 'self' 'unsafe-eval'" } })))[0]!.level, 'warn');
   assert.equal((await run('security.csp', makeContext({ headers: { 'content-security-policy': "default-src 'self'; style-src 'unsafe-inline'" } })))[0]!.level, 'pass');
+  const csp = async (policy: string) => (await run('security.csp', makeContext({ headers: { 'content-security-policy': policy } })))[0]!.level;
+  assert.equal(await csp("default-src 'self' 'unsafe-inline'; script-src 'self'"), 'pass');
+  assert.equal(await csp("script-src 'nonce-abc' 'unsafe-inline'"), 'pass');
+  assert.equal(await csp("script-src 'strict-dynamic' 'nonce-abc' 'unsafe-inline' 'unsafe-eval'"), 'warn');
+  assert.equal(await csp("SCRIPT-SRC 'UNSAFE-INLINE'"), 'warn');
+  assert.equal(await csp("script-src 'unsafe-inline', script-src 'self'"), 'pass');
 });
 
 test('nosniff, clickjacking, referrer and permissions policies', async () => {
@@ -57,6 +63,8 @@ test('nosniff, clickjacking, referrer and permissions policies', async () => {
   assert.equal((await run('security.clickjacking', makeContext({ headers: { 'content-security-policy': "frame-ancestors 'self'" } })))[0]!.level, 'pass');
   assert.equal((await run('security.clickjacking', makeContext({ headers: { 'x-frame-options': 'DENY' } })))[0]!.level, 'pass');
   assert.equal((await run('security.clickjacking', makeContext({ headers: { 'x-frame-options': 'ALLOW-FROM x' } })))[0]!.level, 'warn');
+  assert.equal((await run('security.clickjacking', makeContext({ headers: { 'content-security-policy': 'frame-ancestors *' } })))[0]!.level, 'warn');
+  assert.equal((await run('security.clickjacking', makeContext({ headers: { 'content-security-policy': 'frame-ancestors https:' } })))[0]!.level, 'warn');
   assert.equal((await run('security.referrer-policy', makeContext({ headers: { 'referrer-policy': 'unsafe-url' } })))[0]!.level, 'warn');
   assert.equal((await run('security.referrer-policy', makeContext({ headers: { 'referrer-policy': 'no-referrer' } })))[0]!.level, 'pass');
   assert.equal((await run('security.permissions-policy', makeContext()))[0]!.level, 'warn');
@@ -69,6 +77,9 @@ test('cookie flags', async () => {
   assert.equal(level(findings, 'security.cookie.theme'), 'warn');
   assert.match(find(findings, 'security.cookie.theme')!.detail!, /Secure, HttpOnly, SameSite/);
   assert.equal((await run('security.cookies', makeContext()))[0]!.level, 'info');
+  const twice = await run('security.cookies', makeContext({ headers: [['set-cookie', 'sid=1; Path=/; Secure; HttpOnly; SameSite=Lax'], ['set-cookie', 'sid=2; Path=/admin; Secure']] }));
+  assert.equal(twice.length, 1);
+  assert.match(find(twice, 'security.cookie.sid')!.detail!, /HttpOnly, SameSite/);
 });
 
 test('information leaks', async () => {

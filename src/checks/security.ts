@@ -8,14 +8,24 @@ const isHttps = (ctx: Context) => ctx.url.protocol === 'https:';
 /** Antivirus and proxies known to re-sign HTTPS traffic, matched on the certificate issuer. */
 const INTERCEPTORS = /\b(Norton|Avast|AVG|Kaspersky|ESET|Bitdefender|Sophos|Fortinet|FortiGate|Zscaler|Netskope)\b/i;
 
-/** CSP directives as name -> value. Several policies (comma-separated) are merged. */
-export function parseCsp(csp: string): Map<string, string> {
+/** Directives of one CSP policy as name -> lowercased value. The first occurrence wins, as in browsers. */
+export function parseCsp(policy: string): Map<string, string> {
   const directives = new Map<string, string>();
-  for (const part of csp.split(/[;,]/)) {
-    const [name, ...values] = part.trim().split(/\s+/);
-    if (name) directives.set(name.toLowerCase(), `${directives.get(name.toLowerCase()) ?? ''} ${values.join(' ')}`.trim());
+  for (const part of policy.split(';')) {
+    const [name, ...values] = part.trim().toLowerCase().split(/\s+/);
+    if (name && !directives.has(name)) directives.set(name, values.join(' '));
   }
   return directives;
+}
+
+/** Several CSP headers arrive joined by commas; each one is enforced on its own. */
+const policies = (header: string | null) => (header ?? '').split(',').map(parseCsp).filter((p) => p.size);
+
+/** Unsafe script keywords a policy really allows: default-src only applies without script-src, and a nonce, hash or strict-dynamic disables unsafe-inline. */
+function unsafeScripts(policy: Map<string, string>): string[] {
+  const sources = (policy.get('script-src') ?? policy.get('default-src') ?? '').split(' ');
+  const inlineIgnored = sources.some((s) => /^'(nonce-|sha(256|384|512)-|strict-dynamic')/.test(s));
+  return ['unsafe-inline', 'unsafe-eval'].filter((k) => sources.includes(`'${k}'`) && !(k === 'unsafe-inline' && inlineIgnored));
 }
 
 /** Findings on the certificate and protocol of an HTTPS site. */
@@ -80,9 +90,8 @@ export const securityChecks: Check[] = [
       return [f('csp', 'warn', 'Content-Security-Policy', reportOnly ? 'Seule une politique report-only est présente' : 'En-tête absent',
         'Définir une Content-Security-Policy, en partant de default-src \'self\' puis en autorisant explicitement les domaines utiles.')];
     }
-    const directives = parseCsp(csp);
-    const scripts = `${directives.get('script-src') ?? ''} ${directives.get('default-src') ?? ''}`;
-    const unsafe = ['unsafe-inline', 'unsafe-eval'].filter((k) => scripts.includes(`'${k}'`));
+    // A script runs only if every policy allows it.
+    const unsafe = policies(csp).map(unsafeScripts).reduce((a, b) => a.filter((k) => b.includes(k)), ['unsafe-inline', 'unsafe-eval']);
     return [f('csp', unsafe.length ? 'warn' : 'pass', 'Content-Security-Policy',
       unsafe.length ? `script-src/default-src autorise ${unsafe.map((k) => `'${k}'`).join(' et ')}` : 'Présente, sans unsafe-inline ni unsafe-eval pour les scripts',
       'Remplacer \'unsafe-inline\' par des nonces ou des hash, et supprimer \'unsafe-eval\' (éviter eval et new Function).')];
@@ -95,9 +104,11 @@ export const securityChecks: Check[] = [
   }),
 
   check('clickjacking', (ctx) => {
-    const ancestors = parseCsp(ctx.headers.get('content-security-policy') ?? '').get('frame-ancestors');
+    const all = policies(ctx.headers.get('content-security-policy')).flatMap((p) => p.get('frame-ancestors') ?? []);
+    const restrictive = all.find((a) => !a.split(' ').some((s) => s === '*' || s === 'https:' || s === 'http:'));
+    const ancestors = restrictive ?? all[0];
     const xfo = ctx.headers.get('x-frame-options');
-    const ok = ancestors !== undefined || /^(deny|sameorigin)$/i.test(xfo?.trim() ?? '');
+    const ok = restrictive !== undefined || /^(deny|sameorigin)$/i.test(xfo?.trim() ?? '');
     const detail = ancestors !== undefined ? `frame-ancestors ${ancestors}` : xfo ? `X-Frame-Options: ${xfo}` : 'Ni frame-ancestors ni X-Frame-Options';
     return [f('clickjacking', ok ? 'pass' : 'warn', 'Protection contre le clickjacking', detail,
       'Ajouter frame-ancestors \'self\' à la CSP (ou l\'en-tête X-Frame-Options: SAMEORIGIN).')];
@@ -119,11 +130,18 @@ export const securityChecks: Check[] = [
   check('cookies', (ctx) => {
     const cookies = ctx.headers.getSetCookie();
     if (!cookies.length) return [f('cookies', 'info', 'Cookies', 'Aucun cookie déposé par la page')];
-    return cookies.map((cookie) => {
+    // Several cookies may share a name (other Path or Domain): one finding per name, with every flag one of them lacks.
+    const byName = new Map<string, Set<string>>();
+    for (const cookie of cookies) {
       const [pair = '', ...attrs] = cookie.split(';');
       const name = pair.split('=')[0]!.trim();
       const flags = attrs.map((a) => a.trim().split('=')[0]!.toLowerCase());
-      const missing = (['Secure', 'HttpOnly', 'SameSite'] as const).filter((flag) => !flags.includes(flag.toLowerCase()));
+      const missing = byName.get(name) ?? new Set<string>();
+      for (const flag of ['Secure', 'HttpOnly', 'SameSite']) if (!flags.includes(flag.toLowerCase())) missing.add(flag);
+      byName.set(name, missing);
+    }
+    return [...byName].map(([name, flags]) => {
+      const missing = [...flags];
       return f(`cookie.${name}`, missing.length ? 'warn' : 'pass', `Cookie "${name}"`,
         missing.length ? `Attributs manquants : ${missing.join(', ')}` : 'Secure, HttpOnly et SameSite présents',
         `Ajouter ${missing.join(', ')} au cookie, par exemple Set-Cookie: ${name}=...; Secure; HttpOnly; SameSite=Lax (sans HttpOnly seulement si le JavaScript doit le lire).`);

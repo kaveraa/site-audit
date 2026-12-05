@@ -39,6 +39,7 @@ test('noindex in meta robots or X-Robots-Tag fails', async () => {
   assert.equal((await run('seo.noindex', makeContext({ html: page('<meta name="robots" content="noindex, follow">') })))[0]!.level, 'fail');
   assert.equal((await run('seo.noindex', makeContext({ headers: { 'x-robots-tag': 'noindex' } })))[0]!.level, 'fail');
   assert.equal((await run('seo.noindex', makeContext({ html: page('<meta name="robots" content="index, follow">') })))[0]!.level, 'pass');
+  assert.equal((await run('seo.noindex', makeContext({ html: page('<meta name="googlebot" content="noindex">') })))[0]!.level, 'fail');
 });
 
 test('robots.txt parsing', () => {
@@ -113,4 +114,11 @@ test('performance hints', async () => {
 test('status of the final page', async () => {
   assert.equal((await run('seo.status', makeContext({ status: 500 })))[0]!.level, 'fail');
   assert.equal((await run('seo.status', makeContext()))[0]!.level, 'pass');
+});
+
+
+test('a truncated page is reported', async () => {
+  const findings = await run('seo.html-size', makeContext({ bytes: 10_000_000, truncated: true }));
+  assert.match(find(findings, 'seo.html-size')!.detail!, /^plus de/);
+  assert.equal(level(findings, 'seo.html-truncated'), 'info');
 });

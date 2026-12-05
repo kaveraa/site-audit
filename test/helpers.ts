@@ -19,6 +19,7 @@ export interface Options {
   redirects?: Hop[];
   timings?: { ttfb: number; total: number };
   bytes?: number;
+  truncated?: boolean;
   /** Extra requests by path (or full URL). */
   routes?: Record<string, Route | Error>;
   /** Response for paths not in routes. Default: 404 "Not found". */
@@ -42,6 +43,7 @@ export function makeContext(o: Options = {}): Context & { requests: string[] } {
     doc: parse(html),
     timings: o.timings ?? { ttfb: 100, total: 150 },
     bytes: o.bytes ?? html.length,
+    truncated: o.truncated ?? false,
     async get(target): Promise<FetchResult> {
       const href = new URL(target, url);
       requests.push(href.pathname);
