@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-05
+
 ### Corrigé / Fixed
 
 - **FR** CSP : `default-src` n'est plus lu quand `script-src` existe, `'unsafe-inline'` est ignoré avec un nonce, un hash ou `'strict-dynamic'`, la casse ne compte plus et plusieurs politiques sont évaluées chacune.
