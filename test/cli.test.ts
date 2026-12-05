@@ -231,3 +231,9 @@ test('refused certificate, direct or after an HTTP redirect: security report ins
     redirect.server.close();
   }
 });
+
+test('credentials in the URL are refused', async () => {
+  const { code, stderr } = await cli('https://user:secret@example.test/');
+  assert.equal(code, 2);
+  assert.doesNotMatch(stderr, /secret/);
+});

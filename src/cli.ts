@@ -77,6 +77,7 @@ async function main() {
     fail(`URL invalide : ${raw}`);
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') fail(`seuls http et https sont pris en charge : ${raw}`);
+  if (url.username || url.password) fail('retirez l\'identifiant et le mot de passe de l\'URL : ils seraient recopiés dans le rapport.');
 
   const selected = categories as Category[];
   let findings, report;

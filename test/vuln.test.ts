@@ -75,6 +75,8 @@ test('directory listing', async () => {
   const listing = '<html><head><title>Index of /uploads</title></head><body><h1>Index of /uploads</h1></body></html>';
   assert.equal((await run('vuln.directory-listing', makeContext({ routes: { '/uploads/': { body: listing } } })))[0]!.level, 'fail');
   assert.equal((await run('vuln.directory-listing', makeContext({ fallback: { status: 200, body: SPA } })))[0]!.level, 'pass');
+  const unreachable = await run('vuln.directory-listing', makeContext({ routes: { '/uploads/': new Error('x'), '/images/': new Error('x'), '/assets/': new Error('x') } }));
+  assert.equal(unreachable[0]!.level, 'info');
 });
 
 test('meta generator', async () => {
@@ -126,7 +128,7 @@ test('OSV results become findings with severity mapping', async () => {
   assert.equal(moderate.level, 'warn');
   assert.match(moderate.fix!, /3\.5\.0/);
   assert.equal(level(findings, 'vuln.osv.jquery.GHSA-high'), 'fail');
-  assert.equal(level(findings, 'vuln.osv.jquery.CVE-unknown'), 'fail');
+  assert.equal(level(findings, 'vuln.osv.jquery.CVE-unknown'), 'warn');
   assert.equal(level(findings, 'vuln.lib.lodash'), 'pass');
 });
 

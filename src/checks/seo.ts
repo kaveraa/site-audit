@@ -114,7 +114,7 @@ export const seoChecks: Check[] = [
   }),
 
   check('noindex', (ctx) => {
-    const sources = [meta(ctx.doc, 'robots') && `meta robots : ${meta(ctx.doc, 'robots')}`, ctx.headers.get('x-robots-tag') && `X-Robots-Tag : ${ctx.headers.get('x-robots-tag')}`]
+    const sources = [...['robots', 'googlebot'].map((name) => meta(ctx.doc, name) && `meta ${name} : ${meta(ctx.doc, name)}`), ctx.headers.get('x-robots-tag') && `X-Robots-Tag : ${ctx.headers.get('x-robots-tag')}`]
       .filter((s): s is string => Boolean(s));
     const blocked = sources.filter((s) => /noindex/i.test(s));
     return [f('noindex', blocked.length ? 'fail' : 'pass', 'Indexation autorisée',
@@ -173,8 +173,9 @@ export const seoChecks: Check[] = [
   }),
 
   check('html-size', (ctx) => [
-    f('html-size', ctx.bytes <= 500 * 1024 ? 'pass' : 'warn', 'Taille du HTML', kb(ctx.bytes),
+    f('html-size', ctx.bytes <= 500 * 1024 ? 'pass' : 'warn', 'Taille du HTML', `${ctx.truncated ? 'plus de ' : ''}${kb(ctx.bytes)}`,
       'Réduire le HTML : retirer le CSS/JS en ligne volumineux, paginer les longues listes.'),
+    ...(ctx.truncated ? [f('html-truncated', 'info', 'Page tronquée', `Seuls les ${kb(ctx.bytes)} premiers ont été analysés : les vérifications du HTML portent sur le début de la page`)] : []),
   ]),
 
   check('compression', (ctx) => {

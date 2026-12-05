@@ -34,7 +34,7 @@ Page analysée : https://example.com/ (HTTP 200, 0 redirection(s))
 
 ## Install
 
-You need Node.js 22 or newer.
+You need Node.js 22.18 or newer.
 
 ```sh
 npm install -g @kaveraa/site-audit   # installs the site-audit command

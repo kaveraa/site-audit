@@ -17,6 +17,7 @@ export async function buildContext(start: URL, timeout: number): Promise<Context
     doc: parse(page.body),
     timings: page.timings,
     bytes: page.bytes,
+    truncated: page.truncated,
     get(target, { follow = false } = {}) {
       const href = new URL(target, url).href;
       const key = `${follow}|${href}`;

@@ -6,6 +6,32 @@
 
 ## [Unreleased]
 
+### Corrigé / Fixed
+
+- **FR** CSP : `default-src` n'est plus lu quand `script-src` existe, `'unsafe-inline'` est ignoré avec un nonce, un hash ou `'strict-dynamic'`, la casse ne compte plus et plusieurs politiques sont évaluées chacune.
+  **EN** CSP: `default-src` is no longer read when `script-src` exists, `'unsafe-inline'` is ignored next to a nonce, hash or `'strict-dynamic'`, case no longer matters and several policies are each evaluated.
+- **FR** `frame-ancestors *` (ou `https:`) ne compte plus comme une protection contre le clickjacking.
+  **EN** `frame-ancestors *` (or `https:`) no longer counts as clickjacking protection.
+- **FR** Une vulnérabilité OSV sans gravité connue est un avertissement, plus un échec, et les avis retirés sont ignorés.
+  **EN** An OSV vulnerability with no known severity is a warning, no longer a failure, and withdrawn advisories are ignored.
+- **FR** Le listage de répertoires n'affiche plus « OK » quand aucune requête n'a abouti.
+  **EN** Directory listing no longer reports a pass when no request succeeded.
+- **FR** La pagination OSV s'arrête après 20 pages ou sur un jeton répété.
+  **EN** OSV pagination stops after 20 pages or on a repeated token.
+- **FR** La page est décodée selon son charset, une page tronquée à 10 Mo est signalée, l'hôte IPv6 fonctionne pour le contrôle TLS.
+  **EN** The page is decoded with its charset, a page cut at 10 MB is reported, and IPv6 hosts work for the TLS check.
+- **FR** Une URL avec identifiant ou mot de passe est refusée, pour ne pas les recopier dans le rapport.
+  **EN** A URL with a user name or password is refused, so they are not copied into the report.
+- **FR** Un seul résultat par nom de cookie, `meta googlebot noindex` est détecté.
+  **EN** One finding per cookie name, `meta googlebot noindex` is detected.
+- **FR** Node.js 22.18 minimum, nécessaire pour lancer les tests TypeScript.
+  **EN** Node.js 22.18 minimum, needed to run the TypeScript tests.
+
+### Modifié / Changed
+
+- **FR** Fichiers sensibles, répertoires et requêtes OSV sont lancés en parallèle.
+  **EN** Sensitive files, directories and OSV queries run in parallel.
+
 ## [0.1.0] - 2026-10-08
 
 ### Ajouté / Added

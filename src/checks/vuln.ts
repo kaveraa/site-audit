@@ -41,15 +41,9 @@ export const vulnChecks: Check[] = [
   check('exposed-files', async (ctx) => {
     const baseline = await ctx.get(`/site-audit-${randomUUID()}`);
     const sameAsBaseline = (r: FetchResult) => r.status === baseline.status && r.body === baseline.body;
-    const results: { file: (typeof SENSITIVE_FILES)[number]; exposed?: boolean; error?: string }[] = [];
-    for (const file of SENSITIVE_FILES) {
-      try {
-        const res = await ctx.get(file.path);
-        results.push({ file, exposed: res.status === 200 && !sameAsBaseline(res) && file.test(res.body) });
-      } catch (error) {
-        results.push({ file, error: errorMessage(error) });
-      }
-    }
+    const results = await Promise.all(SENSITIVE_FILES.map((file) => ctx.get(file.path).then(
+      (res) => ({ file, exposed: res.status === 200 && !sameAsBaseline(res) && file.test(res.body), error: undefined }),
+      (error: unknown) => ({ file, exposed: false, error: errorMessage(error) }))));
     const findings: Finding[] = results.filter((r) => r.exposed).map(({ file }) =>
       f(`exposed.${slug(file.path)}`, file.level, `Fichier sensible exposé : ${file.path}`, `${new URL(file.path, ctx.url).href} est accessible publiquement`,
         `Supprimer ${file.path} du serveur ou en bloquer l'accès (réponse 403 ou 404) dans la configuration du serveur web.`));
@@ -64,12 +58,12 @@ export const vulnChecks: Check[] = [
   }),
 
   check('directory-listing', async (ctx) => {
+    const dirs = ['/uploads/', '/images/', '/assets/'];
+    const results = await Promise.allSettled(dirs.map((dir) => ctx.get(dir)));
     const listed = isListing(ctx.html) ? [ctx.url.pathname] : [];
-    for (const dir of ['/uploads/', '/images/', '/assets/']) {
-      try {
-        const res = await ctx.get(dir);
-        if (res.status === 200 && isListing(res.body)) listed.push(dir);
-      } catch {}
+    results.forEach((r, i) => r.status === 'fulfilled' && r.value.status === 200 && isListing(r.value.body) && listed.push(dirs[i]!));
+    if (!listed.length && results.every((r) => r.status === 'rejected')) {
+      return [f('directory-listing', 'info', 'Listage de répertoires non vérifié', `Aucune réponse pour ${dirs.join(', ')}`)];
     }
     return [f('directory-listing', listed.length ? 'fail' : 'pass', 'Listage de répertoires',
       listed.length ? `Contenu listé publiquement : ${listed.join(', ')}` : 'Aucun listage de répertoire détecté',
@@ -97,19 +91,19 @@ export const vulnChecks: Check[] = [
     });
     const libraries = extractLibraries(sources);
     if (!libraries.length) return [f('libraries', 'info', 'Bibliothèques JavaScript', 'Aucune bibliothèque connue avec une version visible dans les URL de scripts')];
+    const results = await Promise.allSettled(libraries.map((lib) => ctx.osv(lib.name, lib.version)));
     const findings: Finding[] = [];
-    for (const lib of libraries) {
+    for (const [i, lib] of libraries.entries()) {
       const label = `${lib.name} ${lib.version}`;
-      let vulns;
-      try {
-        vulns = await ctx.osv(lib.name, lib.version);
-      } catch (error) {
-        findings.push(f(`osv.${lib.name}`, 'info', `${label} : base OSV injoignable`, `Vulnérabilités non vérifiées (${errorMessage(error)})`));
+      const result = results[i]!;
+      if (result.status === 'rejected') {
+        findings.push(f(`osv.${lib.name}`, 'info', `${label} : base OSV injoignable`, `Vulnérabilités non vérifiées (${errorMessage(result.reason)})`));
         continue;
       }
+      const vulns = result.value;
       if (!vulns.length) findings.push(f(`lib.${lib.name}`, 'pass', label, 'Aucune vulnérabilité connue dans OSV'));
       for (const vuln of vulns) {
-        const [level, severity] = SEVERITY[vuln.database_specific?.severity?.toUpperCase() ?? ''] ?? ['fail', 'inconnue'];
+        const [level, severity] = SEVERITY[vuln.database_specific?.severity?.toUpperCase() ?? ''] ?? ['warn', 'inconnue'];
         const fixed = fixedVersion(vuln, lib);
         const summary = vuln.summary ?? vuln.details?.split('\n')[0] ?? 'Vulnérabilité connue';
         findings.push(f(`osv.${lib.name}.${vuln.id}`, level, `${label} : ${vuln.id}`, `${summary} (gravité : ${severity})`,
